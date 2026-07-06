@@ -1,0 +1,41 @@
+flowchart TD
+    BOOT(["Process starts: run()"]) --> REGSIG["Register SIGINT/SIGTERM handlers<br/>(set stop_flag, no direct shutdown)"]
+    REGSIG --> STARTUP["_startup()<br/>connect · subscribe DOM · init risk manager"]
+    STARTUP -->|"connection failed"| CRITALERT["Send CRITICAL alert<br/>sys.exit(1)"]
+    STARTUP -->|"success"| LOAD["load_state()<br/>reads bot_state.json"]
+
+    LOAD -->|"file missing / corrupt"| DEFAULTS["Return safe defaults<br/>(never raises)"]
+    LOAD -->|"file valid"| MERGE["Merge with defaults<br/>(forward-compatible keys)"]
+    DEFAULTS --> CHECKTICKET
+    MERGE --> CHECKTICKET
+
+    CHECKTICKET{"open_trade_ticket<br/>is not None?"}
+    CHECKTICKET -->|"no"| MAINLOOP(["Enter _main_loop()"])
+
+    CHECKTICKET -->|"yes — crash recovery"| HISTORY["history_deals_get()<br/>find opening deal (entry==0)<br/>for this ticket"]
+    HISTORY -->|"found"| ENTRYPRICE["entry_price = deal.price<br/>(broker truth, not local state)"]
+    HISTORY -->|"not found"| FALLBACK["entry_price = 0.0<br/>(logged, monitoring still proceeds)"]
+    ENTRYPRICE --> RESUME
+    FALLBACK --> RESUME
+
+    RESUME["watch_position(ticket, entry_price, state)<br/>NO new order placed"]
+    RESUME --> STILLOPEN{"Position still open<br/>each poll?"}
+    STILLOPEN -->|"stop_flag set mid-poll"| INTERRUPTED["status = monitoring_interrupted_shutdown<br/>open_trade_ticket UNCHANGED in state"]
+    STILLOPEN -->|"position closed"| RECONCILE["Reconcile P&amp;L from<br/>history_deals_get (entry==1)<br/>clear open_trade_ticket<br/>save_state() — atomic write"]
+
+    INTERRUPTED --> MAINLOOP
+    RECONCILE --> MAINLOOP
+
+    MAINLOOP --> RUNNING(["Normal trading cycle"])
+    RUNNING -->|"SIGINT/SIGTERM"| STOPFLAG["stop_flag = True"]
+    RUNNING -->|"unhandled exception"| CRASHALERT["Log CRITICAL<br/>send_alert(CRITICAL)"]
+    STOPFLAG --> FINALLY
+    CRASHALERT --> FINALLY
+
+    FINALLY["finally: _shutdown(state)"]
+    FINALLY --> STATECHECK{"state non-empty?"}
+    STATECHECK -->|"yes"| ATOMICSAVE["Write to .tmp file<br/>fsync<br/>os.replace() → bot_state.json"]
+    STATECHECK -->|"no (startup failed before recovery)"| SKIPSAVE["Skip save — log warning<br/>(prevents wiping crash-recovery data)"]
+    ATOMICSAVE --> RELEASE["Release DOM subscription<br/>mt5.shutdown()"]
+    SKIPSAVE --> RELEASE
+    RELEASE --> DONE(["Bot stopped cleanly"])

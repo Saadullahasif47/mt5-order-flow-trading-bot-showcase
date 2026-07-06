@@ -1,0 +1,73 @@
+flowchart TD
+    ENTRY(["send_order(signal, lot_size, state, risk_manager)"]) --> S1{"Step 1: Daily risk gate<br/>is_trading_allowed()?"}
+    S1 -->|"blocked"| ERR_BLOCKED(["error: TRADING_BLOCKED"])
+    S1 -->|"allowed"| S2{"Step 2: Connection<br/>is_connected()?"}
+
+    S2 -->|"no"| ERR_CONN(["error: NOT_CONNECTED<br/>alert: ERROR"])
+    S2 -->|"yes"| S3{"Step 3: Algo trading<br/>enabled in terminal?"}
+
+    S3 -->|"no"| ERR_ALGO(["error: ALGO_TRADING_DISABLED<br/>alert: CRITICAL"])
+    S3 -->|"yes"| FETCH["Fetch symbol_info() + symbol_info_tick()"]
+
+    FETCH -->|"either None"| ERR_DATA(["error: SYMBOL_INFO_ERROR / NO_TICK"])
+    FETCH -->|"both valid"| S4{"Step 4: Spread guard<br/>spread_pips &gt; MAX_SPREAD_PIPS?"}
+
+    S4 -->|"too wide"| ERR_SPREAD(["error: SPREAD_TOO_WIDE"])
+    S4 -->|"ok"| S5{"Step 5: positions_get()"}
+
+    S5 -->|"None (API error)"| ERR_POSAPI(["error: POSITIONS_API_ERROR"])
+    S5 -->|"existing position found"| ERR_EXISTS(["error: POSITION_ALREADY_OPEN<br/>one trade at a time"])
+    S5 -->|"empty — no position"| S6["Steps 6-8: Lot validation<br/>&amp; normalization to volume_step"]
+
+    S6 -->|"below broker minimum"| ERR_MINLOT(["error: LOT_BELOW_MIN"])
+    S6 -->|"above broker maximum"| CLAMP["Clamp to volume_max<br/>(warning logged)"]
+    S6 -->|"within range"| S9
+    CLAMP --> S9
+
+    S9{"Step 9: SL distance guard<br/>abs(price - sl) &gt;= stops_level?"}
+    S9 -->|"too close"| ERR_SLCLOSE(["error: SL_TOO_CLOSE"])
+    S9 -->|"ok"| S10["Step 10: order_check()<br/>broker pre-flight validation"]
+
+    S10 -->|"retcode != 0"| ERR_PRECHECK(["error: ORDER_CHECK_FAILED:&lt;code&gt;"])
+    S10 -->|"retcode == 0"| SEND["mt5.order_send(request)"]
+
+    SEND -->|"result is None"| ERR_SENDNONE(["error: ORDER_SEND_NONE"])
+    SEND -->|"result returned"| RETCODE{"Classify retcode"}
+
+    RETCODE -->|"10009 DONE"| SUCCESS["Update state on fill<br/>save_state()<br/>return ticket/price/volume"]
+    RETCODE -->|"10010 DONE_PARTIAL"| SUCCESS
+
+    RETCODE -->|"10004 REQUOTE"| RETRY_TICK["Re-fetch tick, retry once"]
+    RETCODE -->|"10013 INVALID"| RETRY_TICK
+    RETCODE -->|"10015 INVALID_PRICE"| RETRY_TICK
+    RETCODE -->|"10014 INVALID_VOLUME"| RETRY_LOT["Renormalize lot<br/>with fresh symbol_info, retry once"]
+    RETCODE -->|"10016 INVALID_STOPS"| RETRY_SL["Recalculate SL with<br/>wider offset, retry once"]
+    RETCODE -->|"10030 INVALID_FILL"| RETRY_FILL["Switch to alternate<br/>filling mode, retry once"]
+
+    RETRY_TICK --> RETRYRESULT{"Retry result"}
+    RETRY_LOT --> RETRYRESULT
+    RETRY_SL --> RETRYRESULT
+    RETRY_FILL --> RETRYRESULT
+    RETRYRESULT -->|"10009/10010"| SUCCESS
+    RETRYRESULT -->|"other"| ERR_RETRYFAIL(["error: RETRY_FAILED:&lt;code&gt;"])
+
+    RETCODE -->|"10012 TIMEOUT"| WAIT5["sleep(5s)"]
+    WAIT5 --> ERR_TIMEOUT(["error: ORDER_TIMEOUT"])
+
+    RETCODE -->|"10006 REJECT"| ALERT_CRIT1["alert: CRITICAL"]
+    RETCODE -->|"10017 TRADE_DISABLED"| ALERT_CRIT2["alert: CRITICAL"]
+    RETCODE -->|"10019 NO_MONEY"| ALERT_CRIT3["alert: CRITICAL"]
+    RETCODE -->|"10027 CLIENT_DISABLES_AT"| ALERT_CRIT4["alert: CRITICAL"]
+    ALERT_CRIT1 --> ERR_HARD(["error returned — no retry"])
+    ALERT_CRIT2 --> ERR_HARD
+    ALERT_CRIT3 --> ERR_HARD
+    ALERT_CRIT4 --> ERR_HARD
+
+    RETCODE -->|"10011 ERROR"| ERR_GENERIC(["error: ORDER_ERROR"])
+    RETCODE -->|"10018 MARKET_CLOSED"| ERR_MARKET(["error: MARKET_CLOSED"])
+    RETCODE -->|"unrecognized code"| ERR_UNKNOWN(["error: UNEXPECTED_RETCODE:&lt;code&gt;"])
+
+    classDef success fill:#e6f7e6,stroke:#4a9c4a;
+    classDef failure fill:#fdeaea,stroke:#c0504d;
+    class SUCCESS success;
+    class ERR_BLOCKED,ERR_CONN,ERR_ALGO,ERR_DATA,ERR_SPREAD,ERR_POSAPI,ERR_EXISTS,ERR_MINLOT,ERR_SLCLOSE,ERR_PRECHECK,ERR_SENDNONE,ERR_RETRYFAIL,ERR_TIMEOUT,ERR_HARD,ERR_GENERIC,ERR_MARKET,ERR_UNKNOWN failure;

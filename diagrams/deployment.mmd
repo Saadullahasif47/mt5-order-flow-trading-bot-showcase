@@ -1,0 +1,47 @@
+flowchart TB
+    subgraph MACHINE["Windows 64-bit Host Machine"]
+        direction TB
+
+        subgraph TERMINAL["MT5 Terminal Process (terminal64.exe)"]
+            LOGIN["Manual operator login<br/>(no credentials in code —<br/>LOGIN=0, PASSWORD='')"]
+        end
+
+        subgraph BOTPROC["Python 3.11 Bot Process (main.py)"]
+            direction TB
+            MAINTHREAD["Main Thread<br/>orchestration loop, 5s cycle"]
+            DOMTHREAD["DOM Polling Thread (daemon)<br/>0.5s interval, lock-protected"]
+            SIGHANDLER["Signal Handlers<br/>SIGINT / SIGTERM → stop_flag"]
+
+            MAINTHREAD -.->|"shares lock-protected<br/>snapshot"| DOMTHREAD
+            SIGHANDLER -.->|"sets"| MAINTHREAD
+        end
+
+        subgraph FILES["Local Filesystem"]
+            STATEFILE["bot_state.json<br/>atomic write (.tmp + os.replace)"]
+            LOGFILE["logs/trading_bot.log<br/>UTC timestamps, time-rotated,<br/>30-day retention"]
+        end
+
+        BOTPROC <-->|"Python MT5 API<br/>(IPC, same machine only)"| TERMINAL
+        BOTPROC -->|"read/write"| STATEFILE
+        BOTPROC -->|"append"| LOGFILE
+    end
+
+    subgraph BROKER["Broker Infrastructure (remote)"]
+        SERVER["MT5 Trade Server<br/>order routing, price feed,<br/>account state"]
+    end
+
+    TERMINAL <-->|"encrypted broker protocol"| SERVER
+
+    subgraph OPERATOR["Operator"]
+        HUMAN(["Human operator"])
+    end
+
+    HUMAN -->|"manual terminal login<br/>(credentials never touch this codebase)"| TERMINAL
+    HUMAN -->|"start / Ctrl+C stop"| BOTPROC
+    HUMAN -->|"tail for HEARTBEAT / alerts"| LOGFILE
+
+    subgraph CONSTRAINTS["Deployment Constraints"]
+        C1["Windows 64-bit only —<br/>MT5 Python API has no Linux/macOS support"]
+        C2["Single-machine, single-process —<br/>terminal and bot must run<br/>on the same host"]
+        C3["No database, no external services —<br/>state is a single local file"]
+    end

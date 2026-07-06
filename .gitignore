@@ -1,0 +1,26 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Python (kept for parity with the private repo's tooling; this repo
+# contains no source code, but docs/scripts may be previewed locally)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Build / temp
+*.tmp
+*.log
+dist/
+build/
+
+# Never commit credentials or environment files to this repository
+.env
+*.env

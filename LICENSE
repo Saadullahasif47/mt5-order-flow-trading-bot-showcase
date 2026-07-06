@@ -1,0 +1,49 @@
+Proprietary License
+
+Copyright (c) 2026 Saadullah Asif and Saad Hassan Faisal
+All Rights Reserved.
+
+1. Purpose of This Repository
+   This repository is published solely as a portfolio and architectural
+   showcase for a private, client-owned production system (the "MT5 Order
+   Flow Trading Bot"). It contains documentation, diagrams, and descriptive
+   material only. It does not contain the production source code, trading
+   logic, credentials, or configuration of the system it describes.
+
+2. Grant of Rights
+   No license, right, or permission of any kind is granted to any person to:
+     a. copy, reproduce, distribute, publish, or redistribute the contents
+        of this repository, in whole or in part;
+     b. use any part of this repository's contents in a commercial or
+        production system, including derivative trading systems;
+     c. create derivative works based on this repository's contents;
+     d. sublicense, sell, rent, or lease any part of this repository.
+
+   All rights not expressly granted are reserved by the copyright holders.
+   Any use beyond viewing this repository's published material requires
+   prior written permission from the copyright holders.
+
+3. No Financial Advice
+   Nothing in this repository constitutes financial, investment, or trading
+   advice, an offer, or a solicitation to buy or sell any financial
+   instrument. The described system is a private engineering project built
+   for a specific client under a specific engagement.
+
+4. Private Source Code
+   The production source code, proprietary trading strategy, risk
+   parameters, and deployment configuration referenced throughout this
+   repository are maintained in a private repository and are not published,
+   licensed, or made available here under any circumstance.
+
+5. No Warranty
+   THE MATERIALS IN THIS REPOSITORY ARE PROVIDED "AS IS", WITHOUT WARRANTY
+   OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+   NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR
+   ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+   TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE
+   MATERIALS OR THE USE OR OTHER DEALINGS IN THE MATERIALS.
+
+6. Contact
+   Requests for permission or licensing inquiries may be directed to the
+   copyright holders listed above.

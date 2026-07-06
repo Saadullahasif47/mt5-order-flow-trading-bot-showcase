@@ -1,0 +1,39 @@
+flowchart TD
+    START(["Loop iteration begins"]) --> CHECKSTOP{"stop_flag set?"}
+    CHECKSTOP -->|"yes"| EXIT(["Exit main loop"])
+    CHECKSTOP -->|"no"| A{"A: Connected?"}
+
+    A -->|"no"| RECONNECT["reconnect()<br/>exponential back-off"]
+    RECONNECT -->|"succeeded"| A
+    RECONNECT -->|"exhausted → stop_flag=True"| EXIT
+
+    A -->|"yes"| B{"B: Spread &gt; rollover<br/>threshold?"}
+    B -->|"yes — rollover window"| SLEEP1["sleep(LOOP_INTERVAL)"]
+    SLEEP1 --> START
+
+    B -->|"no"| DATAUPDATE["Update order flow + DOM state"]
+    DATAUPDATE --> C{"C: Same UTC day<br/>as last_reset_date?"}
+    C -->|"no"| RESET["reset_daily()<br/>save_state()"]
+    RESET --> D
+    C -->|"yes"| D{"D: is_trading_allowed()?<br/>(daily drawdown gate)"}
+
+    D -->|"blocked"| SLEEP2["sleep(LOOP_INTERVAL)"]
+    SLEEP2 --> START
+
+    D -->|"allowed"| E{"E: generate_signal()<br/>returns signal?"}
+    E -->|"None"| SLEEP3["sleep(LOOP_INTERVAL)"]
+    SLEEP3 --> START
+
+    E -->|"signal dict"| F{"F: calculate_lot_size()<br/>&gt; 0?"}
+    F -->|"no"| SLEEP4["sleep(LOOP_INTERVAL)"]
+    SLEEP4 --> START
+
+    F -->|"yes"| G["G: send_order()<br/>see order-management.mmd"]
+    G --> GCHECK{"error in result?"}
+    GCHECK -->|"yes"| SLEEP5["sleep(LOOP_INTERVAL)"]
+    SLEEP5 --> START
+
+    GCHECK -->|"ticket returned"| H["H: watch_position()<br/>poll until closed or stop_flag"]
+    H --> OUTCOME["Log trade outcome<br/>(closed_at_sl / closed_at_tp /<br/>closed_manual / interrupted / api_error)"]
+    OUTCOME --> SLEEP6["sleep(LOOP_INTERVAL)"]
+    SLEEP6 --> START

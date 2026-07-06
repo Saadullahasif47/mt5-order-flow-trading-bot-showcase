@@ -1,0 +1,65 @@
+%%{init: {"flowchart": {"htmlLabels": true}} }%%
+flowchart TB
+    subgraph ORCH["Main Orchestrator"]
+        MAIN["main.py<br/>run() / _main_loop()"]
+    end
+
+    subgraph MARKET["Market Analysis Layer<br/>(no account access, no order capability)"]
+        SIG["Signal Engine<br/>structural pattern detection"]
+        FLOW["Order Flow Engine<br/>tick classification & delta"]
+        DOM["DOM Analyzer<br/>order book depth polling"]
+    end
+
+    subgraph RISK["Risk Management Layer"]
+        RM["Risk Manager<br/>drawdown gate · position sizing · SL calc"]
+    end
+
+    subgraph EXEC["Execution & Monitoring Layer"]
+        EXECUTOR["Executor<br/>10-step pre-flight · order_send"]
+        MONITOR["Monitor<br/>read-only position watch & reconcile"]
+    end
+
+    subgraph INFRA["Shared Infrastructure"]
+        CONN["Connection<br/>init · health check · reconnect"]
+        STATE["State Store<br/>atomic read/write"]
+        LOG["Logger + Alerts"]
+    end
+
+    subgraph BROKER["External"]
+        MT5["MT5 Terminal / Broker"]
+        DISK["bot_state.json"]
+    end
+
+    MAIN -->|"A: health check"| CONN
+    MAIN -->|"B/C: rollover + daily reset"| STATE
+    MAIN -->|"D: risk gate"| RM
+    MAIN -->|"E: generate_signal()"| SIG
+    SIG --> FLOW
+    SIG --> DOM
+    MAIN -->|"F: calculate_lot_size()"| RM
+    MAIN -->|"G: send_order()"| EXECUTOR
+    EXECUTOR -->|"Step 1: is_trading_allowed()"| RM
+    MAIN -->|"H: watch_position()"| MONITOR
+
+    CONN <--> MT5
+    EXECUTOR --> MT5
+    MONITOR --> MT5
+    FLOW --> MT5
+    DOM --> MT5
+    SIG --> MT5
+
+    STATE <--> DISK
+    EXECUTOR -.->|on fill| STATE
+    MONITOR -.->|on close| STATE
+    MAIN -.->|on shutdown, only if non-empty| STATE
+
+    MAIN --> LOG
+    CONN --> LOG
+    EXECUTOR --> LOG
+    MONITOR --> LOG
+    RM --> LOG
+
+    classDef readonly fill:#e8f4ff,stroke:#4a90d9;
+    classDef norw fill:#fff3e0,stroke:#d98c4a;
+    class MONITOR readonly;
+    class SIG,FLOW,DOM norw;
